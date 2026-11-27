@@ -64,6 +64,22 @@ export interface NewsResponse {
   archiveCount?: number;
 }
 
+export interface DailyInsight {
+  id: string;
+  paper: string;
+  paperShort: string;
+  source: string;
+  publishedAt: string | null;
+  headline: string;
+  implication: string;
+  sourceTitle: string;
+  sourceLink: string;
+  category: string;
+  focus: string[];
+  generatedAt: string;
+  newsItem: NewsItem;
+}
+
 export interface TimelineEntry {
   when: string;
   title?: string;

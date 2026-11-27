@@ -1213,14 +1213,20 @@ export async function signInWithGoogle(): Promise<void> {
     await signInWithPopup(auth, googleProvider);
   } catch (err: unknown) {
     const code = (err as { code?: string })?.code || '';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       authError = null;
     } else if (code === 'auth/popup-blocked') {
-      authError = 'Sign-in popup was blocked by your browser. Allow popups for this site and try again.';
+      authError =
+        'Sign-in popup was blocked by your browser. Allow popups for this site and try again.';
     } else if (code === 'auth/unauthorized-domain') {
-      authError = 'This preview domain is not yet authorized in Firebase Auth settings.';
+      authError = host
+        ? `Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains to enable login on this URL.`
+        : 'Add this domain under Firebase Console → Authentication → Settings → Authorized domains.';
+    } else if (code === 'auth/network-request-failed') {
+      authError = 'Network error while connecting to Google sign-in. Please check your connection.';
     } else {
-      authError = err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
+      authError = 'Sign-in could not be completed right now. Please try again.';
     }
     emitAuth();
   }

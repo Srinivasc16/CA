@@ -1,5 +1,6 @@
-import { ArrowRight, ArrowUpRight, BookOpen, Layers, LogIn, Newspaper } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, Layers, LogIn, Newspaper, UserCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { DailyInsightCard } from '../components/DailyInsightCard.tsx';
 import { FLASHCARDS } from '../data/flashcards.ts';
 import { PAPERS } from '../data/papers.ts';
 import {
@@ -210,6 +211,29 @@ export function HomeView() {
             </a>
           </div>
         </aside>
+      </div>
+
+      {/* Daily Professional Insight — Live Market Takeaway */}
+      <div className="space-y-4">
+        <DailyInsightCard />
+
+        {authState.user && (
+          <div className="rounded-2xl border border-line bg-surface surface-card px-5 py-3.5 flex flex-wrap items-center gap-2.5 text-sm">
+            <UserCheck size={16} className="text-positive shrink-0" />
+            <span className="text-ink-2">
+              Signed in as{' '}
+              <strong className="font-semibold text-ink">
+                {authState.user.displayName || authState.user.email || 'Account'}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-muted">
+              ·
+            </span>
+            <span className="font-medium text-positive">
+              All progress saved to your account
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Swiss Hairline Architectural Pillars */}

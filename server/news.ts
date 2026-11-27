@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { NewsItem, NewsResponse } from '../src/types.ts';
 import { classifyMarketSentiment } from '../src/lib/sentiment.ts';
@@ -326,8 +327,11 @@ function getFallbackItems(): NewsItem[] {
   ];
 }
 
-// Persistent, lossless news store (.data/news-archive.json) — never deletes articles
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+// Persistent, lossless news store (.data/news-archive.json locally, /tmp/cxa-data on serverless)
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'cxa-data')
+  : path.resolve(process.cwd(), '.data');
 const ARCHIVE_PATH = path.join(DATA_DIR, 'news-archive.json');
 const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
 
@@ -910,10 +914,12 @@ function parseRssXml(
 async function fetchFeed(feed: FeedSource, cityTag?: string): Promise<NewsItem[]> {
   try {
     const res = await fetch(feed.url, {
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(IS_SERVERLESS ? 3800 : 5000),
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; ConceptXApplication/1.0)',
-        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+        'Accept-Language': 'en-IN,en;q=0.9',
       },
     });
     if (!res.ok) return [];
@@ -922,6 +928,30 @@ async function fetchFeed(feed: FeedSource, cityTag?: string): Promise<NewsItem[]
   } catch {
     return [];
   }
+}
+
+async function fetchFeedsWithDeadline(
+  feeds: Array<{ feed: FeedSource; cityTag?: string }>,
+  deadlineMs: number,
+): Promise<NewsItem[]> {
+  const collected: NewsItem[] = [];
+  const tasks = feeds.map(({ feed, cityTag }) =>
+    fetchFeed(feed, cityTag)
+      .then((items) => {
+        if (items.length) collected.push(...items);
+      })
+      .catch(() => {}),
+  );
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(tasks),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, deadlineMs);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+  return collected;
 }
 
 function itemTimestamp(item: NewsItem): number {
@@ -1095,6 +1125,25 @@ function buildNewsResponseFromRepo(
     }
   }
 
+  // Early-morning / cold-start safety net: if strictly todayDate has < 6 items, include stories from the last 24h in Live
+  if (liveItems.length < 6 && archiveItems.length > 0) {
+    const cutoff24h = nowMs - 24 * 3600 * 1000;
+    const promotedKeys = new Set(liveItems.map((i) => makeItemKey(i)));
+    const remainingArchive: NewsItem[] = [];
+    for (const item of archiveItems) {
+      const ts = itemTimestamp(item);
+      if (ts >= cutoff24h && !promotedKeys.has(makeItemKey(item))) {
+        liveItems.push(item);
+        promotedKeys.add(makeItemKey(item));
+      } else {
+        remainingArchive.push(item);
+      }
+    }
+    archiveItems.length = 0;
+    archiveItems.push(...remainingArchive);
+    liveItems.sort((a, b) => itemTimestamp(b) - itemTimestamp(a));
+  }
+
   if (repoDirty) {
     persistRepoToDisk();
   }
@@ -1191,11 +1240,13 @@ export async function getNews(
     category: 'Local',
   };
 
-  const results = await Promise.all([
-    ...BASE_FEEDS.map((f) => fetchFeed(f)),
-    fetchFeed(localFeed, cityKey),
-  ]);
-  const incoming = results.flat();
+  const incoming = await fetchFeedsWithDeadline(
+    [
+      ...BASE_FEEDS.map((feed) => ({ feed })),
+      { feed: localFeed, cityTag: cityKey },
+    ],
+    IS_SERVERLESS ? 5200 : 8500,
+  );
   if (mergeIncomingItems(incoming) > 0) {
     persistRepoToDisk();
   }

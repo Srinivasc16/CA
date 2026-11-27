@@ -5,6 +5,7 @@ import { getTopicsForPaperAndDifficulty } from '../src/data/quizTopics.ts';
 import { STORYLINES } from '../src/data/storylines.ts';
 import type {
   BackstoryContent,
+  DailyInsight,
   DifficultyId,
   DoubtMode,
   DoubtResolution,
@@ -1681,5 +1682,206 @@ Return ONLY raw valid JSON (no markdown fences, no commentary) matching this exa
   );
   return normalizeDoubtResolution(parsed, validPaperIds, fallbackPaper);
 }
+
+const PAPER_STANDARD_HINTS: Record<string, string> = {
+  fr: 'Ind AS financial reporting, impairment, revenue recognition, and Ind AS 24 related-party disclosures',
+  afm: 'cost of capital, valuation multiples, derivative hedging, and treasury/ALM risk controls',
+  audit: 'forensic scrutiny, SA 240 fraud risk, SA 315 internal controls, and CARO 2020 reporting',
+  dt: 'Income-tax Act, 2025 compliance, GAAR/DTAA exposure, and transaction tax structuring',
+  idt: 'GST input tax credit eligibility, valuation rules, and customs/regulatory exposure',
+  ibs: 'cross-functional governance across Ind AS, SEBI LODR, IBC, tax, and board oversight',
+  ib: 'M&A deal structuring, valuation impact, accretion/dilution, and capital markets execution',
+  pe: 'LBO downside protection, due diligence covenants, governance rights, and exit multiples',
+  hf: 'event-driven pricing, credit/equity spread risk, liquidity stress, and NAV valuation',
+  ai: 'AI capex economics, enterprise adoption margins, governance controls, and regulatory compliance',
+  geo: 'sovereign policy shifts, supply-chain disruption, FX/tariff risk, and macro capital flows',
+  mc: 'operating model resilience, unit economics, market-share trade-offs, and turnaround execution',
+};
+
+function buildDeterministicDailyInsight(
+  item: NewsItem,
+  focusPapers: string[],
+): DailyInsight {
+  const catLower = `${item.category} ${item.title} ${item.summary}`.toLowerCase();
+  let chosenPaper = focusPapers[0] || 'fr';
+
+  if (focusPapers.includes('fr') && /sebi|audit|ind as|accounting|forensic|diversion|financial|disclosure|impairment|restatement|nfra|profit|quarter/i.test(catLower)) {
+    chosenPaper = 'fr';
+  } else if (focusPapers.includes('ib') && /merger|acquisition|m&a|ipo|qip|deal|buyout|demerger|valuation|listing/i.test(catLower)) {
+    chosenPaper = 'ib';
+  } else if (focusPapers.includes('hf') && /hedge|bond|yield|rate|fed|rbi|liquidity|credit|currency|market|fii|volatility/i.test(catLower)) {
+    chosenPaper = 'hf';
+  } else if (focusPapers.includes('afm') && /rbi|rate|forex|hedg|debt|bond|capital|treasury|valuation|bank/i.test(catLower)) {
+    chosenPaper = 'afm';
+  } else if (focusPapers.includes('audit') && /audit|nfra|forensic|fraud|governance|control|compliance|sebi/i.test(catLower)) {
+    chosenPaper = 'audit';
+  } else if (focusPapers.includes('dt') && /income tax|cbdt|tax|dtaa|transfer pricing|capital gains/i.test(catLower)) {
+    chosenPaper = 'dt';
+  } else if (focusPapers.includes('idt') && /gst|customs|cbic|tariff|indirect tax/i.test(catLower)) {
+    chosenPaper = 'idt';
+  }
+
+  const pInfo = paperById(chosenPaper);
+  const lens = PAPER_STANDARD_HINTS[chosenPaper] || PAPER_STANDARD_HINTS.fr;
+  const cleanSummary = (item.summary || '').replace(/\s+/g, ' ').trim();
+  const headline = cleanSummary
+    ? `${item.title.replace(/\.$/, '')} — ${cleanSummary.split(/(?<=[.!?])\s+/)[0]}`
+    : `${item.title.replace(/\.$/, '')} signals an immediate governance and valuation checkpoint for finance practitioners.`;
+  const implication = `Practitioners covering ${pInfo?.name || chosenPaper.toUpperCase()} should evaluate ${lens} to anticipate financial statement, valuation, and compliance impact.`;
+
+  return {
+    id: crypto.createHash('sha1').update(`${chosenPaper}|${item.title}`).digest('hex').slice(0, 16),
+    paper: chosenPaper,
+    paperShort: pInfo?.short || chosenPaper.toUpperCase(),
+    source: item.source || 'Market Wire',
+    publishedAt: item.publishedAt || item.firstSeenAt || new Date().toISOString(),
+    headline: headline.slice(0, 260),
+    implication,
+    sourceTitle: item.title,
+    sourceLink: item.link || '',
+    category: item.category || 'Markets',
+    focus: focusPapers,
+    generatedAt: new Date().toISOString(),
+    newsItem: item,
+  };
+}
+
+export async function generateDailyInsight(params: {
+  focusPapers: string[];
+  headlines: NewsItem[];
+  avoidTitles?: string[];
+  signal?: AbortSignal;
+}): Promise<DailyInsight> {
+  const validFocus = params.focusPapers.filter((id) => Boolean(paperById(id)));
+  const focusPapers = validFocus.length > 0 ? validFocus : ['ib', 'hf', 'fr', 'afm'];
+  const avoidSet = new Set((params.avoidTitles || []).map((t) => t.trim().toLowerCase()));
+
+  const candidates = params.headlines.filter(
+    (h) => h.title && !avoidSet.has(h.title.trim().toLowerCase()),
+  );
+  const pool = (candidates.length > 0 ? candidates : params.headlines).slice(0, 14);
+  if (pool.length === 0) {
+    throw new Error('No live news headlines available right now.');
+  }
+
+  const fallbackItem = pool[0];
+
+  if (!getOpenRouterApiKey() && !getGeminiApiKey()) {
+    return buildDeterministicDailyInsight(fallbackItem, focusPapers);
+  }
+
+  const focusListText = focusPapers
+    .map((id) => {
+      const p = paperById(id);
+      return `${id} (${p?.short || id.toUpperCase()} — ${p?.name || id})`;
+    })
+    .join(', ');
+
+  const numberedHeadlines = pool
+    .map(
+      (h, idx) =>
+        `[${idx}] Source: ${h.source} | Category: ${h.category} | Title: ${h.title}${h.summary ? ` | Summary: ${h.summary.slice(0, 220)}` : ''}`,
+    )
+    .join('\n');
+
+  const systemInstruction = `You are the senior markets & CA Final editorial director for Concept × Application.
+Select the SINGLE highest-impact live news headline from the provided numbered list that best fits one of the user's focus areas, and write a razor-sharp Daily Professional Insight.
+Return strict JSON only with keys:
+- "index": integer index of the chosen headline from the list
+- "paper": exact lowercase paper id from [${focusPapers.join(', ')}]
+- "headline": 1 crisp editorial takeaway sentence (22-36 words) naming the real entity/regulator/numbers from the story and explaining its systemic, accounting, valuation, or governance significance
+- "implication": 1-2 direct practitioner sentences (28-48 words) citing the exact relevant standard/framework (e.g., Ind AS 24, Ind AS 36, SA 240, SEBI LODR, RBI circular, DCF/WACC, credit spreads, LBO covenants, Income-tax Act 2025) and what professionals must scrutinize.
+Never invent numbers or facts not in the headline/summary.`;
+
+  const prompt = `User focus areas: ${focusListText}
+
+Live headlines:
+${numberedHeadlines}
+
+Return JSON only: {"index": 0, "paper": "${focusPapers[0]}", "headline": "...", "implication": "..."}`;
+
+  try {
+    let rawText = '';
+    if (getOpenRouterApiKey()) {
+      rawText = await runOpenRouterCascade({
+        systemInstruction,
+        prompt,
+        maxTokens: 420,
+        temperature: 0.35,
+        expectJsonObject: true,
+        signal: params.signal,
+      });
+    } else {
+      const ai = getGeminiClient();
+      rawText = await consumeGeminiStreamFallback(
+        (model, isPrimary) =>
+          ai.models.generateContentStream({
+            model,
+            contents: prompt,
+            config: {
+              systemInstruction,
+              ...(isPrimary ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  index: { type: Type.INTEGER },
+                  paper: { type: Type.STRING },
+                  headline: { type: Type.STRING },
+                  implication: { type: Type.STRING },
+                },
+                required: ['index', 'paper', 'headline', 'implication'],
+              },
+            },
+          }),
+        { signal: params.signal, onText: () => {} },
+      );
+    }
+
+    const parsed = parseJsonResponse<{
+      index?: number;
+      paper?: string;
+      headline?: string;
+      implication?: string;
+    }>(rawText, {});
+
+    const chosenIdx =
+      typeof parsed.index === 'number' && parsed.index >= 0 && parsed.index < pool.length
+        ? Math.floor(parsed.index)
+        : 0;
+    const chosenItem = pool[chosenIdx] || fallbackItem;
+    const chosenPaper =
+      typeof parsed.paper === 'string' && focusPapers.includes(parsed.paper.trim().toLowerCase())
+        ? parsed.paper.trim().toLowerCase()
+        : buildDeterministicDailyInsight(chosenItem, focusPapers).paper;
+
+    const headline = (parsed.headline || '').trim();
+    const implication = (parsed.implication || '').trim();
+
+    if (headline.length < 20 || implication.length < 20) {
+      return buildDeterministicDailyInsight(chosenItem, focusPapers);
+    }
+
+    const pInfo = paperById(chosenPaper);
+    return {
+      id: crypto.createHash('sha1').update(`${chosenPaper}|${chosenItem.title}`).digest('hex').slice(0, 16),
+      paper: chosenPaper,
+      paperShort: pInfo?.short || chosenPaper.toUpperCase(),
+      source: chosenItem.source || 'Market Wire',
+      publishedAt: chosenItem.publishedAt || chosenItem.firstSeenAt || new Date().toISOString(),
+      headline,
+      implication,
+      sourceTitle: chosenItem.title,
+      sourceLink: chosenItem.link || '',
+      category: chosenItem.category || 'Markets',
+      focus: focusPapers,
+      generatedAt: new Date().toISOString(),
+      newsItem: chosenItem,
+    };
+  } catch {
+    return buildDeterministicDailyInsight(fallbackItem, focusPapers);
+  }
+}
+
 
 

@@ -132,6 +132,10 @@ export function loadNews(force = false): Promise<NewsResponse> {
     const p = apiFetch('/api/news' + (qs ? `?${qs}` : ''))
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${resOkCheck(r)}`);
+        const ct = r.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error('Unexpected non-JSON response from /api/news');
+        }
         return r.json() as Promise<NewsResponse>;
       })
       .then((d) => {

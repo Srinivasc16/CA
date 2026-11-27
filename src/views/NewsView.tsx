@@ -300,8 +300,9 @@ export function NewsView({ hashSearch }: { hashSearch: string }) {
       if (!res.items.length && !(res.archiveItems || []).length) throw new Error('empty');
       setData(res);
     } catch {
-      setData(null);
-      setError('Couldn’t reach the news sources right now. Try Refresh in a moment.');
+      if (!data) {
+        setError('Couldn’t reach the news sources right now. Try Refresh in a moment.');
+      }
     } finally {
       setLoading(false);
     }
@@ -746,8 +747,16 @@ export function NewsView({ hashSearch }: { hashSearch: string }) {
 
       {/* News Content */}
       {error ? (
-        <div className="rounded-2xl border border-line bg-surface surface-card p-10 text-center">
+        <div className="rounded-2xl border border-line bg-surface surface-card p-10 text-center space-y-4">
           <p className="text-sm text-ink-2">{error}</p>
+          <button
+            type="button"
+            onClick={() => fetchHeadlines(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
+          >
+            <RefreshCw size={13} />
+            <span>Try again</span>
+          </button>
         </div>
       ) : loading && !data ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
