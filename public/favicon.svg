@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="CA — Concept × Application Logo">
+  <defs>
+    <linearGradient id="ca-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#182740" />
+      <stop offset="100%" stop-color="#0f1829" />
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="108" fill="url(#ca-bg)" />
+  <rect x="26" y="26" width="460" height="460" rx="94" fill="none" stroke="#e2d9c8" stroke-opacity="0.28" stroke-width="4" />
+
+  <!-- Editorial ledger accent rule -->
+  <rect x="136" y="92" width="240" height="14" rx="7" fill="#c2410c" />
+
+  <!-- Crisp geometric C -->
+  <path
+    d="M 225 198 A 74 88 0 1 0 225 314"
+    fill="none"
+    stroke="#f4efe6"
+    stroke-width="38"
+    stroke-linecap="round"
+  />
+
+  <!-- Crisp geometric A -->
+  <path
+    d="M 282 344 L 350 168 L 418 344"
+    fill="none"
+    stroke="#f4efe6"
+    stroke-width="36"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 316 294 H 384"
+    fill="none"
+    stroke="#fb923c"
+    stroke-width="24"
+    stroke-linecap="round"
+  />
+
+  <!-- Bottom rule -->
+  <rect x="136" y="406" width="240" height="10" rx="5" fill="#fb923c" />
+</svg>

@@ -1,0 +1,493 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Boot-time connectivity check (getDocFromServer on test/connection)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Global hardened primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isOwnerList(userId) {
+      return isVerified() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+    }
+
+    function hasUserParent(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDifficulty(val) {
+      return val is string && val in ['beginner', 'intermediate', 'advanced'];
+    }
+
+    // Entity validators (pure static validation for create + update)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'playerName', 'city', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'playerName', 'city', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidStr(data.displayName, 0, 100)
+        && isValidStr(data.playerName, 1, 32)
+        && isValidStr(data.city, 0, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateAccount(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidStr(data.email, 0, 200)
+        && isValidStr(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsItemMap(m) {
+      return m is map
+        && m.keys().hasAll(['title', 'link', 'summary', 'source', 'category', 'publishedAt'])
+        && m.keys().hasOnly(['title', 'link', 'summary', 'source', 'category', 'publishedAt', 'firstSeenAt'])
+        && isValidStr(m.title, 0, 400)
+        && isValidStr(m.link, 0, 800)
+        && isValidStr(m.summary, 0, 2000)
+        && isValidStr(m.source, 0, 160)
+        && isValidStr(m.category, 0, 100)
+        && isValidStr(m.publishedAt, 0, 64)
+        && (!('firstSeenAt' in m) || isValidStr(m.firstSeenAt, 0, 64));
+    }
+
+    function isValidSavedStudyItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'kind', 'title', 'href', 'savedAt', 'subKind',
+          'eyebrow', 'meta', 'summary', 'externalLink', 'paper', 'group',
+          'chapterNumber', 'subtitle', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'kind', 'title', 'href', 'savedAt', 'subKind',
+          'eyebrow', 'meta', 'summary', 'externalLink', 'paper', 'group',
+          'chapterNumber', 'subtitle', 'newsItem', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidStr(data.id, 1, 160)
+        && data.kind in ['backstory', 'flashcard-set']
+        && isValidStr(data.title, 1, 300)
+        && isValidStr(data.href, 1, 400)
+        && isValidStr(data.savedAt, 1, 40)
+        && data.subKind in ['', 'live', 'saga']
+        && isValidStr(data.eyebrow, 0, 160)
+        && isValidStr(data.meta, 0, 200)
+        && isValidStr(data.summary, 0, 1500)
+        && isValidStr(data.externalLink, 0, 600)
+        && isValidStr(data.paper, 0, 32)
+        && isValidStr(data.group, 0, 16)
+        && isValidStr(data.chapterNumber, 0, 24)
+        && isValidStr(data.subtitle, 0, 200)
+        && (!('newsItem' in data) || isValidNewsItemMap(data.newsItem))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcardProgress(data) {
+      return data.keys().hasAll(['ownerId', 'cardId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'cardId', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidStr(data.cardId, 1, 120)
+        && data.status in ['mastered', 'review']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'sessionKey', 'player', 'paper', 'difficulty',
+          'avgScore', 'bestQuestionScore', 'answeredCount', 'totalQuestions',
+          'achievedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'sessionKey', 'player', 'paper', 'difficulty',
+          'avgScore', 'bestQuestionScore', 'answeredCount', 'totalQuestions',
+          'achievedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && isValidStr(data.sessionKey, 0, 160)
+        && isValidStr(data.player, 1, 40)
+        && isValidStr(data.paper, 1, 32)
+        && isValidDifficulty(data.difficulty)
+        && data.avgScore is number && data.avgScore >= 0 && data.avgScore <= 10
+        && (data.bestQuestionScore == null || (data.bestQuestionScore is number && data.bestQuestionScore >= 0 && data.bestQuestionScore <= 10))
+        && data.answeredCount is number && data.answeredCount >= 0 && data.answeredCount <= 100
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 100
+        && isValidStr(data.achievedAt, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResolutionMap(r) {
+      return r is map
+        && r.keys().hasAll([
+          'title', 'directAnswer', 'coreIssue', 'applicableRules',
+          'howToAddress', 'structuredAnswerFramework', 'pitfallsToAvoid', 'followUpAngle'
+        ])
+        && r.keys().hasOnly([
+          'title', 'directAnswer', 'conceptExplainer', 'coreIssue', 'sections',
+          'applicableRules', 'howToAddress', 'structuredAnswerFramework', 'pitfallsToAvoid', 'followUpAngle'
+        ])
+        && isValidStr(r.title, 1, 400)
+        && isValidStr(r.directAnswer, 0, 3000)
+        && isValidStr(r.coreIssue, 0, 3000)
+        && isValidStr(r.structuredAnswerFramework, 0, 4000)
+        && r.applicableRules is list && r.applicableRules.size() <= 20
+        && (r.applicableRules.size() == 0 || r.applicableRules[0] is map)
+        && r.howToAddress is list && r.howToAddress.size() <= 20
+        && (r.howToAddress.size() == 0 || r.howToAddress[0] is map)
+        && r.pitfallsToAvoid is list && r.pitfallsToAvoid.size() <= 20
+        && (r.pitfallsToAvoid.size() == 0 || r.pitfallsToAvoid[0] is string)
+        && r.followUpAngle is map
+        && r.followUpAngle.keys().hasAll(['paper', 'question'])
+        && r.followUpAngle.keys().hasOnly(['paper', 'question'])
+        && isValidStr(r.followUpAngle.paper, 0, 32)
+        && isValidStr(r.followUpAngle.question, 0, 1000)
+        && (!('sections' in r) || (r.sections is list && r.sections.size() <= 15 && (r.sections.size() == 0 || r.sections[0] is map)))
+        && (!('conceptExplainer' in r) || (r.conceptExplainer is map && r.conceptExplainer.keys().hasOnly(['conceptName', 'plainExplanation', 'simpleExample'])));
+    }
+
+    function isValidUserDoubt(data) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'mode', 'paper', 'chapterName', 'newsTitle',
+          'newsSource', 'prompt', 'resolution', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'mode', 'paper', 'chapterName', 'newsTitle',
+          'newsSource', 'prompt', 'resolution', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.mode in ['concept', 'news']
+        && isValidStr(data.paper, 1, 32)
+        && isValidStr(data.chapterName, 0, 200)
+        && isValidStr(data.newsTitle, 0, 300)
+        && isValidStr(data.newsSource, 0, 120)
+        && isValidStr(data.prompt, 1, 5000)
+        && isValidResolutionMap(data.resolution)
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserQuizSession(data) {
+      return data.keys().hasAll(['ownerId', 'id', 'paper', 'paperName', 'difficulty', 'createdAtIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'paper', 'paperName', 'difficulty', 'createdAtIso', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && isValidStr(data.paper, 1, 32)
+        && isValidStr(data.paperName, 1, 120)
+        && isValidDifficulty(data.difficulty)
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserQuizQuestion(data) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'sessionId', 'paper', 'paperName', 'difficulty',
+          'caseType', 'topic', 'chapterRef', 'questionStyle', 'caseTitle',
+          'source', 'sourceUrl', 'publishedAt', 'scenario', 'questionA',
+          'questionB', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'sessionId', 'paper', 'paperName', 'difficulty',
+          'caseType', 'topic', 'chapterRef', 'questionStyle', 'caseTitle',
+          'source', 'sourceUrl', 'publishedAt', 'scenario', 'questionA',
+          'questionB', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && isValidId(data.sessionId)
+        && isValidStr(data.paper, 1, 32)
+        && isValidStr(data.paperName, 1, 120)
+        && isValidDifficulty(data.difficulty)
+        && data.caseType in ['live', 'past']
+        && isValidStr(data.topic, 1, 240)
+        && isValidStr(data.chapterRef, 0, 160)
+        && isValidStr(data.questionStyle, 0, 160)
+        && isValidStr(data.caseTitle, 1, 300)
+        && isValidStr(data.source, 0, 120)
+        && isValidStr(data.sourceUrl, 0, 600)
+        && isValidStr(data.publishedAt, 0, 40)
+        && isValidStr(data.scenario, 1, 8000)
+        && isValidStr(data.questionA, 1, 3000)
+        && isValidStr(data.questionB, 1, 3000)
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserQuizAttempt(data) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'questionId', 'status', 'answer', 'feedback',
+          'score', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'questionId', 'status', 'answer', 'feedback',
+          'score', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && isValidId(data.questionId)
+        && data.status in ['answered', 'skipped']
+        && isValidStr(data.answer, 0, 15000)
+        && isValidStr(data.feedback, 0, 20000)
+        && (data.score == null || (data.score is number && data.score >= 0 && data.score <= 10))
+        && isValidStr(data.createdAtIso, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile & private PII isolation
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'playerName', 'city', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(docId) && docId == 'account';
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(docId)
+          && docId == 'account'
+          && hasUserParent(userId)
+          && isValidUserPrivateAccount(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(docId)
+          && docId == 'account'
+          && isValidUserPrivateAccount(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'photoURL', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /savedItems/{itemId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(itemId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && hasUserParent(userId)
+          && isValidSavedStudyItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && hasUserParent(userId)
+          && isValidSavedStudyItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'href', 'savedAt', 'subKind', 'eyebrow', 'meta',
+            'summary', 'externalLink', 'paper', 'group', 'chapterNumber',
+            'subtitle', 'newsItem', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(itemId) && hasUserParent(userId);
+      }
+
+      match /flashcards/{cardDocId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(cardDocId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(cardDocId)
+          && hasUserParent(userId)
+          && isValidFlashcardProgress(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(cardDocId)
+          && hasUserParent(userId)
+          && isValidFlashcardProgress(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().cardId == existing().cardId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(cardDocId) && hasUserParent(userId);
+      }
+
+      match /leaderboard/{entryId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(entryId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(entryId)
+          && hasUserParent(userId)
+          && isValidUserLeaderboardEntry(incoming())
+          && incoming().id == entryId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(entryId)
+          && hasUserParent(userId)
+          && isValidUserLeaderboardEntry(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['player', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(entryId) && hasUserParent(userId);
+      }
+
+      match /doubts/{doubtId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(doubtId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(doubtId)
+          && hasUserParent(userId)
+          && isValidUserDoubt(incoming())
+          && incoming().id == doubtId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(doubtId)
+          && hasUserParent(userId)
+          && isValidUserDoubt(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['resolution', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(doubtId) && hasUserParent(userId);
+      }
+
+      match /quizSessions/{sessionId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(sessionId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(sessionId)
+          && hasUserParent(userId)
+          && isValidUserQuizSession(incoming())
+          && incoming().id == sessionId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(sessionId)
+          && hasUserParent(userId)
+          && isValidUserQuizSession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(sessionId) && hasUserParent(userId);
+      }
+
+      match /quizQuestions/{questionId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(questionId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(questionId)
+          && hasUserParent(userId)
+          && isValidUserQuizQuestion(incoming())
+          && incoming().id == questionId
+          && (
+            exists(/databases/$(database)/documents/users/$(userId)/quizSessions/$(incoming().sessionId))
+            || existsAfter(/databases/$(database)/documents/users/$(userId)/quizSessions/$(incoming().sessionId))
+          )
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(questionId)
+          && hasUserParent(userId)
+          && isValidUserQuizQuestion(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().sessionId == existing().sessionId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(questionId) && hasUserParent(userId);
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(attemptId) && hasUserParent(userId);
+        allow list: if isOwnerList(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(attemptId)
+          && hasUserParent(userId)
+          && isValidUserQuizAttempt(incoming())
+          && incoming().id == attemptId
+          && (
+            exists(/databases/$(database)/documents/users/$(userId)/quizQuestions/$(incoming().questionId))
+            || existsAfter(/databases/$(database)/documents/users/$(userId)/quizQuestions/$(incoming().questionId))
+          )
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(attemptId)
+          && hasUserParent(userId)
+          && isValidUserQuizAttempt(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().questionId == existing().questionId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(attemptId) && hasUserParent(userId);
+      }
+    }
+  }
+}

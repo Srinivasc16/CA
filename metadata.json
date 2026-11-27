@@ -1,0 +1,8 @@
+{
+  "name": "Remix Concept × Application",
+  "description": "CA Final, investment banking, private equity, hedge fund accounting and management consulting viva practice with live financial news and case backstories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

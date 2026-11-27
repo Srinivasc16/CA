@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f4f6;
+  --bg-elevated: #ffffff;
+  --border-hairline: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --bg-ink: #0f172a;
+  --text-on-ink: #fafafa;
+  --accent: #c2410c;
+  --accent-hover: #ea580c;
+  --accent-text: #9a3412;
+  --accent-soft: #fff7ed;
+  --positive: #047857;
+  --positive-soft: #ecfdf5;
+  --caution: #b45309;
+  --caution-soft: #fffbeb;
+  --negative: #b91c1c;
+  --negative-soft: #fef2f2;
+  --violet: #6d28d9;
+  --violet-soft: #f5f3ff;
+  --chart-grid: #e5e7eb;
+  --chart-line: #0f172a;
+  --chart-dot-stroke: #ffffff;
+  --grid-line: rgba(15, 23, 42, 0.052);
+  --grid-line-dark-panel: rgba(255, 255, 255, 0.05);
+  --top-sheen: rgba(194, 65, 12, 0.045);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -6px rgba(15, 23, 42, 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #090b10;
+  --bg-surface: #11151f;
+  --bg-subtle: #181e2c;
+  --bg-elevated: #161c29;
+  --border-hairline: #21293b;
+  --border-strong: #323e57;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b9bb4;
+  --bg-ink: #f8fafc;
+  --text-on-ink: #090b10;
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-text: #fb923c;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+  --positive: #34d399;
+  --positive-soft: rgba(16, 185, 129, 0.14);
+  --caution: #fbbf24;
+  --caution-soft: rgba(245, 158, 11, 0.14);
+  --negative: #f87171;
+  --negative-soft: rgba(239, 68, 68, 0.14);
+  --violet: #a78bfa;
+  --violet-soft: rgba(139, 92, 246, 0.14);
+  --chart-grid: #21293b;
+  --chart-line: #e2e8f0;
+  --chart-dot-stroke: #11151f;
+  --grid-line: rgba(248, 250, 252, 0.042);
+  --grid-line-dark-panel: rgba(255, 255, 255, 0.045);
+  --top-sheen: rgba(249, 115, 22, 0.06);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -10px rgba(0, 0, 0, 0.35);
+}
+
+@theme inline {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-elevated: var(--bg-elevated);
+  --color-line: var(--border-hairline);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-ink-solid: var(--bg-ink);
+  --color-on-ink: var(--text-on-ink);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-caution: var(--caution);
+  --color-caution-soft: var(--caution-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-violet-tone: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    background-color: var(--bg-canvas);
+    overflow-x: clip;
+  }
+
+  html.dark {
+    letter-spacing: 0.005em;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: clip;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.022em;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+  }
+}
+
+/* Architectural very-light-grey grid background across all pages */
+.bg-grid-canvas {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 80% 420px at 50% -60px, var(--top-sheen), transparent 72%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+  background-position: top center, top center, top center;
+}
+
+.bg-grid-dark {
+  background-image:
+    linear-gradient(to right, var(--grid-line-dark-panel) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-dark-panel) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: center;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  box-shadow: var(--card-shadow);
+}
+
+/* View Transitions radial circular reveal for Light <-> Dark theme switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Smooth fallback transition when View Transitions API is unavailable */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: background-color, border-color, color, fill, stroke !important;
+  transition-duration: 280ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

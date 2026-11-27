@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Concept × Application" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Concept × Application — CA Final viva practice with real cases</title>
+    <meta
+      name="description"
+      content="Practise CA Final, investment banking, private equity, hedge fund accounting and management consulting quizzes that blend the syllabus with live news, M&amp;A and demerger deals, and the backstory behind every headline."
+    />
+    <meta property="og:title" content="Concept × Application — CA Final viva practice with real cases" />
+    <meta
+      property="og:description"
+      content="Practise CA Final, investment banking, private equity, hedge fund accounting and management consulting quizzes that blend the syllabus with live news, M&amp;A and demerger deals, and the backstory behind every headline."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cxa-theme');
+          var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#090b10');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      .cxa-splash {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        background-color: #fafafa;
+        background-image:
+          linear-gradient(to right, rgba(15, 23, 42, 0.052) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(15, 23, 42, 0.052) 1px, transparent 1px);
+        background-size: 32px 32px;
+        color: #111827;
+        font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      }
+      .cxa-splash-sub { color: #475569; }
+      html.dark .cxa-splash {
+        background-color: #090b10;
+        background-image:
+          linear-gradient(to right, rgba(248, 250, 252, 0.042) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(248, 250, 252, 0.042) 1px, transparent 1px);
+        color: #f8fafc;
+      }
+      html.dark .cxa-splash-sub { color: #94a3b8; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="cxa-splash">
+        <img
+          src="/icon-512.png"
+          alt="CA — Concept × Application logo"
+          width="84"
+          height="84"
+          style="width: 84px; height: 84px; display: block; margin-bottom: 18px"
+        />
+        <div
+          style="
+            font-family: 'Fraunces', Georgia, serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+          "
+        >
+          Concept <span style="color: #c2410c; font-style: italic; font-weight: 500">×</span> Application
+        </div>
+        <p
+          class="cxa-splash-sub"
+          style="
+            margin: 10px 0 0;
+            max-width: 340px;
+            font-size: 14px;
+            line-height: 1.55;
+          "
+        >
+          CA Final viva practice with real cases, live financial news, Ind AS &amp; SA flashcards, and backstories.
+        </p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

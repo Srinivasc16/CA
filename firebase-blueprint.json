@@ -1,0 +1,682 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's study profile and preferences (non-PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Leaderboard handle chosen by the user.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "city": {
+          "type": "string",
+          "description": "Preferred local news city.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "playerName", "city", "createdAt", "updatedAt"]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Strictly owner-only PII account details (email and avatar URL).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified account email address.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Account profile photo URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "SavedStudyItem": {
+      "title": "SavedStudyItem",
+      "description": "Bookmarked backstory dossier, live headline, or flashcard set.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["backstory", "flashcard-set"],
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "href": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "savedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subKind": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "eyebrow": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "meta": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "externalLink": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "paper": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "group": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16
+        },
+        "chapterNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "newsItem": {
+          "type": "object",
+          "description": "Optional snapshot of the bookmarked news item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "kind",
+        "title",
+        "href",
+        "savedAt",
+        "subKind",
+        "eyebrow",
+        "meta",
+        "summary",
+        "externalLink",
+        "paper",
+        "group",
+        "chapterNumber",
+        "subtitle",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlashcardProgress": {
+      "title": "FlashcardProgress",
+      "description": "Per-card mastery tracking for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["mastered", "review"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "cardId", "status", "createdAt", "updatedAt"]
+    },
+    "UserLeaderboardEntry": {
+      "title": "UserLeaderboardEntry",
+      "description": "Personal high-score quiz run recorded for the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "player": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "paper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "maxLength": 20
+        },
+        "avgScore": {
+          "type": "number"
+        },
+        "bestQuestionScore": {
+          "type": "number"
+        },
+        "answeredCount": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "achievedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "sessionKey",
+        "player",
+        "paper",
+        "difficulty",
+        "avgScore",
+        "bestQuestionScore",
+        "answeredCount",
+        "totalQuestions",
+        "achievedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserDoubt": {
+      "title": "UserDoubt",
+      "description": "Resolved CA Final or news situation doubt archived for the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["concept", "news"],
+          "maxLength": 16
+        },
+        "paper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "chapterName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "newsTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "newsSource": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "resolution": {
+          "type": "object",
+          "description": "Structured resolution payload returned by Doubts resolver."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "mode",
+        "paper",
+        "chapterName",
+        "newsTitle",
+        "newsSource",
+        "prompt",
+        "resolution",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserQuizSession": {
+      "title": "UserQuizSession",
+      "description": "Quiz session metadata owned by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "paperName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "maxLength": 20
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "paper",
+        "paperName",
+        "difficulty",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserQuizQuestion": {
+      "title": "UserQuizQuestion",
+      "description": "Quiz question belonging to a user's session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "paperName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "maxLength": 20
+        },
+        "caseType": {
+          "type": "string",
+          "enum": ["live", "past"],
+          "maxLength": 16
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "chapterRef": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "questionStyle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "caseTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "source": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "publishedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "scenario": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "questionA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "questionB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "sessionId",
+        "paper",
+        "paperName",
+        "difficulty",
+        "caseType",
+        "topic",
+        "chapterRef",
+        "questionStyle",
+        "caseTitle",
+        "source",
+        "sourceUrl",
+        "publishedAt",
+        "scenario",
+        "questionA",
+        "questionB",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserQuizAttempt": {
+      "title": "UserQuizAttempt",
+      "description": "User answer or skip record for a quiz question.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["answered", "skipped"],
+          "maxLength": 16
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 15000
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "score": {
+          "type": "number"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "questionId",
+        "status",
+        "answer",
+        "feedback",
+        "score",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only non-PII user study profile and preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "Strictly isolated PII document for the account owner."
+    },
+    "/users/{userId}/savedItems/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedStudyItem" },
+      "description": "Bookmarked backstories, live headlines, and flashcard sets owned by the user."
+    },
+    "/users/{userId}/flashcards/{cardDocId}": {
+      "schema": { "$ref": "#/entities/FlashcardProgress" },
+      "description": "Per-card flashcard mastery progress owned by the user."
+    },
+    "/users/{userId}/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/UserLeaderboardEntry" },
+      "description": "High-score quiz runs owned by the user."
+    },
+    "/users/{userId}/doubts/{doubtId}": {
+      "schema": { "$ref": "#/entities/UserDoubt" },
+      "description": "Resolved doubt records owned by the user."
+    },
+    "/users/{userId}/quizSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/UserQuizSession" },
+      "description": "Quiz session metadata owned by the user."
+    },
+    "/users/{userId}/quizQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/UserQuizQuestion" },
+      "description": "Quiz questions linked to a session owned by the user."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/UserQuizAttempt" },
+      "description": "Evaluated answers and skipped attempts linked to user's questions."
+    }
+  }
+}
